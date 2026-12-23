@@ -44,7 +44,7 @@ if bash "$backup_script" > "$work/failure.log" 2>&1; then exit 1; fi
 [[ "$(find "$output_root" -maxdepth 1 -type f | wc -l)" -eq 1 ]]
 [[ -z "$(find "$work_root" -maxdepth 1 -type d -name 'crm-backup.*' -print -quit)" ]]
 stage="decryption and archive validation"
-age --decrypt --identity "$work/fixture.identity" --output "$work/restored.dump" "$output_root/$BACKUP_NAME" 2> /dev/null
+command age --decrypt --identity "$work/fixture.identity" --output "$work/restored.dump" "$output_root/$BACKUP_NAME" 2> /dev/null
 [[ "$(head -c 5 "$work/restored.dump")" == PGDMP ]]
 pg_restore --list "$work/restored.dump" > /dev/null
 # Restore only to a new synthetic database on this Unix-socket-only test server.
@@ -55,15 +55,15 @@ pg_restore --no-owner --no-privileges --exit-on-error --single-transaction --dbn
 [[ "$(psql -XAt --dbname=recovered_fixture --command='SELECT label FROM backup_fixture WHERE id=1')" == 'synthetic encryption fixture' ]]
 stage="wrong key and ciphertext integrity"
 age-keygen -o "$work/wrong.identity" 2> /dev/null
-if age --decrypt --identity "$work/wrong.identity" --output /dev/null "$output_root/$BACKUP_NAME" > /dev/null 2>&1; then exit 1; fi
+if command age --decrypt --identity "$work/wrong.identity" --output /dev/null "$output_root/$BACKUP_NAME" > /dev/null 2>&1; then exit 1; fi
 # Tampering and truncation must fail authentication; do not expose decrypted data.
 cp "$output_root/$BACKUP_NAME" "$work/tampered.age"
 last_byte=$(tail -c 1 "$work/tampered.age" | od -An -tu1)
 printf -v flipped '\\%03o' "$((last_byte ^ 1))"
 printf '%b' "$flipped" | dd of="$work/tampered.age" bs=1 seek="$(($(stat -c %s "$work/tampered.age") - 1))" conv=notrunc status=none
-if age --decrypt --identity "$work/fixture.identity" --output /dev/null "$work/tampered.age" > /dev/null 2>&1; then exit 1; fi
+if command age --decrypt --identity "$work/fixture.identity" --output /dev/null "$work/tampered.age" > /dev/null 2>&1; then exit 1; fi
 head -c 100 "$output_root/$BACKUP_NAME" > "$work/truncated.age"
-if age --decrypt --identity "$work/fixture.identity" --output /dev/null "$work/truncated.age" > /dev/null 2>&1; then exit 1; fi
+if command age --decrypt --identity "$work/fixture.identity" --output /dev/null "$work/truncated.age" > /dev/null 2>&1; then exit 1; fi
 export BACKUP_NAME=crm-postgres-20000101T000001Z.dump.age
 stage="configuration and connection failures"
 for failure in missing_recipient invalid_recipient wrong_target outage; do
@@ -78,14 +78,14 @@ for failure in missing_recipient invalid_recipient wrong_target outage; do
 done
 stage="dump and archive validation failures"
 # Injected into a child Bash process.
-# shellcheck disable=SC2329
+# shellcheck disable=SC2329,SC2317
 pg_dump() { return 1; }
 export -f pg_dump
 if bash "$backup_script" > "$work/failure.log" 2>&1; then exit 1; fi
 unset -f pg_dump
 [[ ! -e "$output_root/$BACKUP_NAME" && ! -e "$output_root/$BACKUP_NAME.partial" ]]
 # Injected into a child Bash process.
-# shellcheck disable=SC2329
+# shellcheck disable=SC2329,SC2317
 pg_dump() { for arg in "$@"; do case "$arg" in --file=*) printf 'invalid synthetic archive' > "${arg#--file=}" ;; esac; done; }
 export -f pg_dump
 if bash "$backup_script" > "$work/failure.log" 2>&1; then exit 1; fi
@@ -96,7 +96,7 @@ stage="post-dump encryption failure"
 BACKUP_TEST_AGE_BINARY="$(command -v age)"
 export BACKUP_TEST_AGE_BINARY
 # Injected into a child Bash process.
-# shellcheck disable=SC2329
+# shellcheck disable=SC2329,SC2317
 age() {
   case "$*" in
     *probe.age*) "$BACKUP_TEST_AGE_BINARY" "$@" ;;
