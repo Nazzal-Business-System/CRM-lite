@@ -12,19 +12,20 @@ permissions:
 
 jobs:
   isolated-encryption:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # verified v4 commit
         with:
           persist-credentials: false
       - name: Check shell syntax
-        run: bash -n .github/backup/backup.sh .github/backup/test-backup.sh
+        run: |
+          for script in .github/backup/*.sh; do bash -n "$script"; done
       - name: Lint backup scripts
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck
-          shellcheck .github/backup/backup.sh .github/backup/test-backup.sh
+          # Use the runner's existing tool; do not install additional software.
+          test "$(shellcheck --version | sed -n 's/^version: //p')" = 0.9.0
+          shellcheck .github/backup/*.sh
       - name: Build tools
         run: docker build --pull --tag crm-backup-test .github/backup
       - name: Encrypt, decrypt and restore synthetic data without network or production secrets
@@ -33,3 +34,9 @@ jobs:
             --tmpfs /work:rw,noexec,nosuid,nodev,size=512m,mode=1777 \
             --tmpfs /encrypted:rw,noexec,nosuid,nodev,size=32m \
             --entrypoint /usr/local/bin/test-backup.sh crm-backup-test
+      - name: Verify production TLS policy against isolated synthetic PostgreSQL
+        run: |
+          docker run --rm --network none --read-only \
+            --tmpfs /work:rw,noexec,nosuid,nodev,size=512m,mode=1777 \
+            --tmpfs /encrypted:rw,noexec,nosuid,nodev,size=32m \
+            --entrypoint /usr/local/bin/test-production-tls.sh crm-backup-test

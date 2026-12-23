@@ -1,4 +1,6 @@
 *
 !Dockerfile
 !backup.sh
+!production-backup.sh
 !test-backup.sh
+!test-production-tls.sh
