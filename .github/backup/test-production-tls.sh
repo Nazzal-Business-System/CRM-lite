@@ -53,9 +53,11 @@ as_postgres pg_ctl -D "$work/pgdata" -l "$work/postgres.log" \
   -o "-k $work/socket -c listen_addresses=127.0.0.1 -c ssl=on -c ssl_cert_file=$work/server.crt -c ssl_key_file=$work/server.key -c neon.project_id=isolated-project -c neon.branch_id=isolated-branch" \
   -w start > /dev/null
 export PGHOST="$work/socket" PGUSER=postgres PGDATABASE=postgres
-command psql -Xq --set=ON_ERROR_STOP=1 --command='CREATE DATABASE neondb' > /dev/null
-command psql -Xq --set=ON_ERROR_STOP=1 --command='CREATE ROLE crm_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS' > /dev/null
-command psql -Xq --dbname=neondb --set=ON_ERROR_STOP=1 \
+TEST_PSQL_BINARY="$(command -v psql)"
+export TEST_PSQL_BINARY
+"$TEST_PSQL_BINARY" -Xq --set=ON_ERROR_STOP=1 --command='CREATE DATABASE neondb' > /dev/null
+"$TEST_PSQL_BINARY" -Xq --set=ON_ERROR_STOP=1 --command='CREATE ROLE crm_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS' > /dev/null
+"$TEST_PSQL_BINARY" -Xq --dbname=neondb --set=ON_ERROR_STOP=1 \
   --command="CREATE TABLE tls_fixture (id integer PRIMARY KEY, label text NOT NULL); INSERT INTO tls_fixture VALUES (1, 'synthetic TLS backup fixture'); GRANT USAGE ON SCHEMA public TO crm_backup; GRANT SELECT ON ALL TABLES IN SCHEMA public TO crm_backup;" > /dev/null
 age-keygen -o "$work/test.identity" 2> /dev/null
 BACKUP_AGE_RECIPIENT="$(age-keygen -y "$work/test.identity")"
@@ -67,8 +69,6 @@ export BACKUP_NAME=crm-postgres-20000101T000010Z.dump.age BACKUP_CA_BUNDLE="$pub
 export DATABASE_URL='postgresql://postgres:fake-test-password@localhost/postgres?sslmode=disable&sslrootcert=/missing&user=postgres&dbname=postgres'
 
 # Inspect the actual authenticated connection, not just the rewritten URI text.
-TEST_PSQL_BINARY="$(command -v psql)"
-export TEST_PSQL_BINARY
 # Injected into the child production Bash process.
 # shellcheck disable=SC2329,SC2317
 psql() {
